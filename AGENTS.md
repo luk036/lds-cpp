@@ -39,10 +39,14 @@ cmake -S . -B build -DLDS_ENABLE_CLANG_TIDY=ON  # clang-tidy target
 ### xmake (Alternative)
 
 ```bash
-xmake                 # build default targets (Lds, test_lds, verify_basic)
-xmake test            # build and run the doctest suite
-xmake build Lds       # build the static library only
-xmake clean           # clean build artifacts (do not delete build/ by hand)
+xmake f -m release -y                  # configure
+xmake -y                              # build default targets (Lds, test_lds, verify_basic)
+xmake test -v                         # build and run the doctest suite
+xmake build Lds                       # build the static library only
+xmake f -m release -y --benchmarks=y  # build every bench/*.cpp (bench_all)
+xmake f -m release -y --tests=n       # skip the test suite
+xmake install -o staging              # install headers, library, CMake package files
+xmake clean                           # clean build artifacts (do not delete build/ by hand)
 ```
 
 ### Running Single Tests (Doctest)

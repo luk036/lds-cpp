@@ -1,11 +1,34 @@
-add_rules("mode.debug", "mode.release", "mode.coverage")
+set_version("1.2.7")
+
+-- MSVC has no gcov runtime, so only add the coverage mode where it can work.
+if is_plat("windows") then
+    add_rules("mode.debug", "mode.release")
+else
+    add_rules("mode.debug", "mode.release", "mode.coverage")
+end
+
 add_requires("doctest", "fmt", "nanobench")
 
 set_languages("c++20")
 add_includedirs("include")
 
-if is_mode("coverage") then
-    add_cxflags("-ftest-coverage", "-fprofile-arcs", {force = true})
+-- ---------------------------------------------------------------------------
+-- Options (mirror the CMake configuration)
+-- ---------------------------------------------------------------------------
+option("tests")
+    set_default(true)
+    set_showmenu(true)
+    set_description("Build the doctest suite")
+
+option("benchmarks")
+    set_default(false)
+    set_showmenu(true)
+    set_description("Build the nanobench micro-benchmarks")
+
+-- Coverage is gcov-based (GCC/Clang). MSVC has no gcov runtime, so warn instead
+-- of silently pretending the build is instrumented.
+if is_mode("coverage") and is_plat("windows") then
+    print("warning: coverage mode requires GCC/Clang (gcov); MSVC builds will not be instrumented")
 end
 
 if is_plat("linux") then
@@ -21,25 +44,41 @@ elseif is_plat("windows") then
     add_cxflags("/EHsc /utf-8 /W4 /WX /wd4702", {force = true})
 end
 
+-- ---------------------------------------------------------------------------
+-- Library target
+-- ---------------------------------------------------------------------------
 target("Lds")
     set_kind("static")
+    add_headerfiles("include/(lds/**.hpp)")
     add_includedirs("include", {public = true})
+    add_rules("utils.install.cmake_importfiles")
     add_files("source/*.cpp")
 
--- keep in sync with LDS_BUILD_BENCHMARKS=OFF in CMakeLists.txt
-target("bench_all")
-    set_default(false)
-    add_deps("Lds")
-    add_files("bench/BM_all.cpp")
-    add_packages("nanobench")
+-- ---------------------------------------------------------------------------
+-- Tests
+-- ---------------------------------------------------------------------------
+if has_config("tests") then
+    target("test_lds")
+        add_deps("Lds")
+        add_files("test/source/*.cpp")
+        add_packages("doctest")
+        add_tests("default")
+end
 
+-- ---------------------------------------------------------------------------
+-- Benchmarks: one target per bench/*.cpp, matching the CMake glob
+-- ---------------------------------------------------------------------------
+if has_config("benchmarks") then
+    target("bench_all")
+        add_deps("Lds")
+        add_files("bench/BM_all.cpp")
+        add_packages("nanobench")
+end
+
+-- ---------------------------------------------------------------------------
+-- Examples
+-- ---------------------------------------------------------------------------
 target("verify_basic")
     add_deps("Lds")
     add_files("examples/verify_basic.cpp")
     add_packages("fmt")
-
-target("test_lds")
-    add_deps("Lds")
-    add_files("test/source/*.cpp")
-    add_packages("doctest")
-    add_tests("default")
